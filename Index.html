@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no,viewport-fit=cover">
-<title>ASCII FPV</title>
+<title>ASCII FPV · 楼宇穿越 (移动端)</title>
 <style>
   /* ===== 基础重置 ===== */
   html,body{margin:0;padding:0;height:100%;background:#000;overflow:hidden;
@@ -182,7 +182,7 @@
   <h2>EVERY PIXEL IS AN ASCII CHAR - NOT REAL 3D</h2>
   <table>
     <tr><td><kbd>W</kbd> / <kbd>S</kbd></td><td>PITCH DOWN / UP (±45° LIMIT)</td></tr>
-    <tr><td><kbd>A</kbd> / <kbd>D</kbd></td><td>ROLL RATE (±45° LIMIT)</td></tr>
+    <tr><td><kbd>A</kbd> / <kbd>D</kbd></td><td>NOVICE: TURN · EXPERT: ROLL (±45°)</td></tr>
     <tr><td><kbd>Z</kbd> / <kbd>X</kbd></td><td>THROTTLE UP / DOWN (10-50 M/S)</td></tr>
     <tr><td><kbd>R</kbd></td><td>RESPAWN AFTER CRASH</td></tr>
     <tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>CHAR DENSITY (RESOLUTION)</td></tr>
@@ -792,7 +792,8 @@ function drawHUD() {
     '   VS ' + sgnNum(spd * Math.sin(pitch * DEG)) + ' M/S   DIST ' + (flown / 1000).toFixed(2) +
     ' KM   BEST ' + (best / 1000).toFixed(2) + ' KM';
   hudStrOp(1, ROWS - 2, line.substring(0, COLS - 2), C_HUD);
-  var hint = (flightMode === 'expert' ? 'EXPERT' : 'NOVICE') + '  W/S PITCH   A/D ROLL   Z/X THROTTLE   R RESET   H HUD   C CRASH:' +
+  var hint = (flightMode === 'expert' ? 'EXPERT  W/S PITCH   A/D ROLL' : 'NOVICE  W/S PITCH   A/D TURN') +
+    '   Z/X THROTTLE   R RESET   H HUD   C CRASH:' +
     (collideOn ? 'ON ' : 'OFF') + '   P PAUSE   F1 SET';
   hudStrOp(1, ROWS - 1, hint.substring(0, COLS - 2), C_HUD2);
   var tag = COLS + 'x' + ROWS + ' CHARS  ' + pad(fpsVal, 3) + ' FPS';
@@ -888,20 +889,28 @@ function render() {
 
 //------------------------- 飞行力学（原始即时模式） -------------------------
 var PITCH_RATE = 28, ROLL_RATE = 72, ACC = 9, LIMIT = 45, YAW_AT_LIMIT = 90;
+var NOVICE_TURN = 115, NOVICE_BANK = 175; // 皇牌空战·新手：直接转向速率 / 自动配平倾斜速率
 var keys = Object.create(null);
 function physics(dt) {
-  if (keys.KeyA) roll -= ROLL_RATE * dt;
-  if (keys.KeyD) roll += ROLL_RATE * dt;
-  roll = clamp(roll, -LIMIT, LIMIT);
+  if (flightMode === 'novice') {
+    // 皇牌空战·新手：左右直接水平转向，机身自动配平倾斜；移动端松手回正，PC 松手保持
+    var bankT = roll;
+    if (keys.KeyA) { yaw -= NOVICE_TURN * dt; bankT = -LIMIT; }
+    else if (keys.KeyD) { yaw += NOVICE_TURN * dt; bankT = LIMIT; }
+    else if (touchMode) bankT = 0;
+    var rd2 = bankT - roll, rs2 = NOVICE_BANK * dt;
+    if (rd2 > rs2) roll += rs2; else if (rd2 < -rs2) roll -= rs2; else roll = bankT;
+  } else {
+    // 皇牌空战·专家：左右控制滚转（副翼），滚转协调转弯，不自动回正
+    if (keys.KeyA) roll -= ROLL_RATE * dt;
+    if (keys.KeyD) roll += ROLL_RATE * dt;
+    roll = clamp(roll, -LIMIT, LIMIT);
+    yaw = mod(yaw + (roll / LIMIT) * YAW_AT_LIMIT * dt, 360);
+  }
   if (keys.KeyW) pitch -= PITCH_RATE * dt;
   if (keys.KeyS) pitch += PITCH_RATE * dt;
   pitch = clamp(pitch, -LIMIT, LIMIT);
-  if (touchMode && !touchSteering && flightMode === 'novice') { // 新手模式：松手仅滚转自动回正（专家/PC 不回正）
-    if (roll > 0.3) roll = Math.max(0, roll - 45 * dt);
-    else if (roll < -0.3) roll = Math.min(0, roll + 45 * dt);
-    else roll = 0;
-  }
-  yaw = mod(yaw + (roll / LIMIT) * YAW_AT_LIMIT * dt, 360);
+  yaw = mod(yaw, 360);
   if (keys.KeyZ) targetSpd += ACC * dt;
   if (keys.KeyX) targetSpd -= ACC * dt;
   targetSpd = clamp(targetSpd, 10, 50);
