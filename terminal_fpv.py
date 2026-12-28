@@ -56,7 +56,7 @@ WINDRAMP = " ...:::;;;;"
 ROADRAMP = " ..::----=="
 WALKRAMP = " ...::::;;;"
 MARKRAMP = " ..::====##"
-GRASSRAMP = "  ...,,,,'"
+GRASSRAMP = "  ...,,,,'''"[0:11]
 LEAFRAMP = " .,:;o*&%@@"
 TRUNKRAMP = " ..::||||##"
 
